@@ -18,6 +18,7 @@ pub struct Item {
 pub struct List {
     pub id: String,
     pub title: String,
+    /// In no particular order.
     pub items: Vec<Item>,
 }
 
@@ -79,15 +80,13 @@ impl Snapshot {
 pub(crate) struct Page {
     #[serde(default)]
     pub to_version: String,
-    #[serde(default)]
-    pub truncated: bool,
+    pub truncated: Option<bool>,
     #[serde(default)]
     pub nodes: Vec<Box<RawValue>>,
     #[serde(default)]
     force_full_resync: bool,
     #[serde(default)]
     upgrade_recommended: bool,
-    merge_conflict: Option<Box<RawValue>>,
     error: Option<ApiError>,
 }
 
@@ -105,7 +104,7 @@ impl Page {
         if page.to_version.trim().is_empty()
             || page.force_full_resync
             || page.upgrade_recommended
-            || page.merge_conflict.is_some()
+            || page.truncated.is_none()
         {
             return Err(Error::Protocol);
         }
@@ -132,16 +131,19 @@ pub(crate) struct Pending {
     skipped: usize,
 }
 
-fn active(node: &Value) -> bool {
-    let times = &node["timestamps"];
-    ["deleted", "trashed"].iter().all(|key| {
-        let value = &times[*key];
-        value.is_null()
-            || value.as_str().is_some_and(|s| {
-                s == "1970-01-01T00:00:00"
-                    || DateTime::parse_from_rfc3339(s).is_ok_and(|dt| dt == DateTime::UNIX_EPOCH)
-            })
-    })
+/// Whether the node is neither deleted nor trashed, or `None` if a timestamp is unreadable.
+fn active(node: &Value) -> Option<bool> {
+    for key in ["deleted", "trashed"] {
+        let value = &node["timestamps"][key];
+        // The epoch means unset.
+        if value.is_null() || value == "1970-01-01T00:00:00" {
+            continue;
+        }
+        if DateTime::parse_from_rfc3339(value.as_str()?).ok()? != DateTime::UNIX_EPOCH {
+            return Some(false);
+        }
+    }
+    Some(true)
 }
 
 impl Pending {
@@ -157,8 +159,8 @@ impl Pending {
                 continue;
             };
             self.lists.remove(&id);
-            self.items.remove(&id);
-            let Ok(node) = serde_json::from_str::<Value>(raw.get()) else {
+            let previous = self.items.remove(&id);
+            let Ok(mut node) = serde_json::from_str::<Value>(raw.get()) else {
                 self.skipped += 1;
                 continue;
             };
@@ -180,8 +182,13 @@ impl Pending {
                 self.skipped += 1;
                 continue;
             }
-            if !active(&node) {
-                continue;
+            match active(&node) {
+                Some(true) => {}
+                Some(false) => continue,
+                None => {
+                    self.skipped += 1;
+                    continue;
+                }
             }
             match node["type"].as_str() {
                 Some("LIST") => {
@@ -196,6 +203,14 @@ impl Pending {
                     );
                 }
                 Some("LIST_ITEM") => {
+                    // An update can leave these out when they haven't changed.
+                    if let Some(previous) = previous {
+                        for key in ["text", "serverId", "baseVersion", "sortValue"] {
+                            if node.get(key).is_none() && previous.get(key).is_some() {
+                                node[key] = previous[key].clone();
+                            }
+                        }
+                    }
                     self.items.insert(id, node);
                 }
                 _ => {}

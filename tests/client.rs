@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
-use gkeep::{Client, Error, MasterToken};
+use chrono::{DateTime, SubsecRound, Utc};
+use gkeep::{Client, Error};
 use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -115,6 +115,7 @@ async fn attaches_items_after_pagination_and_discards_superseded_nodes() {
             {"id":"before","parentId":"active","type":"LIST_ITEM","text":"first"},
             {"id":"changed","parentId":"old","type":"LIST_ITEM","text":"outdated"},
             {"id":"gone","parentId":"active","type":"LIST_ITEM"},
+            {"id":"sparse","parentId":"active","type":"LIST_ITEM","text":"kept","checked":true},
             {"id":"old","parentId":"root","type":"LIST"},
             {"id":"broken","parentId":"active","type":"LIST_ITEM","text":"stale"}
         ]}),
@@ -131,10 +132,12 @@ async fn attaches_items_after_pagination_and_discards_superseded_nodes() {
             {"id":"deleted-item","parentId":"active","type":"LIST_ITEM","timestamps":{"deleted":"2025-01-01T00:00:00Z"}},
             {"id":"trash","parentId":"root","type":"LIST","timestamps":{"trashed":"2025-01-01T00:00:00Z"}},
             {"id":"deleted","parentId":"root","type":"LIST","timestamps":{"deleted":"2025-01-01T00:00:00Z"}},
+            {"id":"sparse","parentId":"active","type":"LIST_ITEM"},
+            {"id":"bad-time","parentId":"active","type":"LIST_ITEM","timestamps":{"deleted":"soon"}},
             {"id":"note","parentId":"root","type":"NOTE"}
         ]}"#)).await;
     let snapshot = client(&server).fetch().await.unwrap();
-    assert_eq!(snapshot.skipped_nodes(), 2);
+    assert_eq!(snapshot.skipped_nodes(), 3);
     for id in ["missing", "old", "trash", "deleted", "note", "before"] {
         assert!(snapshot.list(id).is_none());
     }
@@ -149,7 +152,11 @@ async fn attaches_items_after_pagination_and_discards_superseded_nodes() {
     items.sort();
     assert_eq!(
         items,
-        [("before", "first", false), ("changed", "fresh", true)]
+        [
+            ("before", "first", false),
+            ("changed", "fresh", true),
+            ("sparse", "kept", false)
+        ]
     );
     let reads = requests(&server).await;
     assert!(reads[0].get("targetVersion").is_none());
@@ -159,10 +166,11 @@ async fn attaches_items_after_pagination_and_discards_superseded_nodes() {
 #[tokio::test]
 async fn never_returns_a_partial_snapshot_on_sync_errors() {
     for bad_page in [
-        json!({"toVersion":"end","forceFullResync":true}),
-        json!({"toVersion":"end","upgradeRecommended":true}),
-        json!({"toVersion":"end","nodes":[{"id":"item","mergeConflict":{}}]}),
+        json!({"toVersion":"end","truncated":false,"forceFullResync":true}),
+        json!({"toVersion":"end","truncated":false,"upgradeRecommended":true}),
+        json!({"toVersion":"end","truncated":false,"nodes":[{"id":"item","mergeConflict":{}}]}),
         json!({"truncated":false}),
+        json!({"toVersion":"end"}),
         json!({"toVersion":"next","truncated":true}),
     ] {
         let server = keep().await;
@@ -218,7 +226,8 @@ async fn deletes_only_the_requested_items_using_the_final_wire_data_and_version(
         );
     }
     assert_eq!(requests(&server).await.len(), 2);
-    let start = Utc::now();
+    // The wire format only keeps microseconds.
+    let start = Utc::now().trunc_subsecs(6);
     client
         .delete_items(&snapshot, "list", &["item", "child"])
         .await
@@ -240,7 +249,7 @@ async fn deletes_only_the_requested_items_using_the_final_wire_data_and_version(
     assert_eq!(upload["nodes"], json!([item, nested]));
     page(
         &server,
-        json!({"toVersion":"new","nodes":[{"id":"item","mergeConflict":true}]}),
+        json!({"toVersion":"new","truncated":false,"nodes":[{"id":"item","mergeConflict":true}]}),
     )
     .await;
     assert_eq!(
@@ -268,13 +277,12 @@ async fn never_follows_redirects_or_discloses_login_and_response_data() {
     assert_eq!(server.received_requests().await.unwrap().len(), 2);
     page(
         &server,
-        json!({"toVersion":"private-version","nodes":[
+        json!({"toVersion":"private-version","truncated":false,"nodes":[
             {"id":"private-list","type":"LIST","parentId":"root","title":"private-title"}
         ]}),
     )
     .await;
     let snapshot = client.fetch().await.unwrap();
-    let master = MasterToken::new("private-master".into());
     for code in ["BadAuthentication", "privateServerText"] {
         let auth = MockServer::start().await;
         login(&auth, &format!("Error={code}\nInfo=private-body")).await;
@@ -284,8 +292,25 @@ async fn never_follows_redirects_or_discloses_login_and_response_data() {
         } else {
             assert!(matches!(error, Error::Login(_)));
         }
-        let output =
-            format!("{error:?} {error} {redirect:?} {redirect} {client:?} {master:?} {snapshot:?}");
+        let output = format!("{error:?} {error} {redirect:?} {redirect} {client:?} {snapshot:?}");
         assert!(!output.contains("private"));
+    }
+}
+
+#[test]
+fn test_endpoints_must_be_loopback() {
+    let local = "http://localhost:1/";
+    for remote in [
+        "https://example.com/",
+        "http://localhost.example.com/",
+        "nonsense",
+    ] {
+        for (auth, changes) in [(remote, local), (local, remote)] {
+            let client = Client::new("me", "fake", "device").unwrap();
+            assert_eq!(
+                client.with_endpoints(auth, changes).unwrap_err(),
+                Error::Protocol
+            );
+        }
     }
 }

@@ -75,9 +75,9 @@ after you change your Google password. Run it in a private terminal:
    `accounts.google.com`. It starts with `oauth2_4/` and expires within minutes.
 4. Paste it at the hidden prompt.
 
-After checking that the new token can read Keep, it prints `KEEP_EMAIL`,
-`KEEP_MASTER_TOKEN`, `KEEP_DEVICE_ID`, and your list IDs and titles. It won't run
-with redirected input or output. In code, use `gkeep::exchange_token`.
+It prints `KEEP_EMAIL`, `KEEP_MASTER_TOKEN`, and `KEEP_DEVICE_ID`, then checks the
+token by reading Keep and printing your list IDs and titles. It won't run with
+redirected input or output. In code, use `gkeep::exchange_token`.
 
 `gkeep lists` reads the three credentials from the environment and prints active
 list IDs and titles without printing credentials or writing changes.

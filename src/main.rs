@@ -59,12 +59,12 @@ async fn run() -> Result<(), String> {
             setting("KEEP_DEVICE_ID")?,
         )
     };
+    if interactive {
+        // The cookie works once, so show the new token even if the check below fails.
+        println!("KEEP_EMAIL={email}\nKEEP_MASTER_TOKEN={master}\nKEEP_DEVICE_ID={device}");
+    }
     let mut client = Client::new(&email, &master, &device).map_err(|e| e.to_string())?;
     let snapshot = client.fetch().await.map_err(|e| e.to_string())?;
-    if interactive {
-        println!("KEEP_EMAIL={email}\nKEEP_MASTER_TOKEN={master}\nKEEP_DEVICE_ID={device}");
-        println!("KEEP_LIST_ID (comma-separated list_id or list_id=store_uuid):");
-    }
     show_lists(&snapshot);
     Ok(())
 }

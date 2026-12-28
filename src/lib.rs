@@ -25,10 +25,6 @@ pub enum Error {
 pub struct MasterToken(String);
 
 impl MasterToken {
-    pub fn new(token: String) -> Self {
-        Self(token)
-    }
-
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -187,7 +183,7 @@ impl Client {
             changes_url: Url::parse("https://www.googleapis.com/notes/v1/changes")
                 .map_err(|_| Error::Protocol)?,
             email: email.into(),
-            master_token: MasterToken::new(master_token.into()),
+            master_token: MasterToken(master_token.into()),
             device_id: device_id.into(),
             authorization: None,
             session: format!(
@@ -292,7 +288,7 @@ impl Client {
         loop {
             let page = self.changes(version.as_deref(), vec![]).await?;
             pending.apply(page.nodes);
-            if !page.truncated {
+            if page.truncated != Some(true) {
                 return Ok(pending.finish(page.to_version));
             }
             if !versions.insert(page.to_version.clone()) {
