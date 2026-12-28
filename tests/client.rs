@@ -245,6 +245,17 @@ async fn deletes_only_the_requested_items_using_the_final_wire_data_and_version(
             Err(Error::Protocol)
         );
     }
+    let mut other = Client::new("someone-else", "fake", "device")
+        .unwrap()
+        .with_endpoints(
+            &format!("{}/auth", server.uri()),
+            &format!("{}/changes", server.uri()),
+        )
+        .unwrap();
+    assert_eq!(
+        other.delete_items(&snapshot, "list", &["item"]).await,
+        Err(Error::Protocol)
+    );
     assert_eq!(requests(&server).await.len(), 2);
     // The wire format only keeps microseconds.
     let start = Utc::now().trunc_subsecs(6);
