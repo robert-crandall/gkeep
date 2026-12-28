@@ -1,0 +1,29 @@
+[package]
+name = "gkeep"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Unofficial Google Keep list client"
+license = "MIT"
+repository = "https://github.com/robert-crandall/gkeep"
+
+[features]
+cli = ["dep:rpassword", "dep:tokio"]
+
+[[bin]]
+name = "gkeep"
+required-features = ["cli"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["now"] }
+rand = "0.9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+rpassword = { version = "7", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+thiserror = "2"
+tokio = { version = "1", features = ["rt", "macros"], optional = true }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "time"] }
+wiremock = "0.6"

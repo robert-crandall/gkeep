@@ -1,0 +1,74 @@
+use std::{
+    env,
+    io::{self, IsTerminal},
+    process::ExitCode,
+};
+
+use gkeep::{Client, Snapshot};
+
+fn show_lists(snapshot: &Snapshot) {
+    if snapshot.skipped_nodes() > 0 {
+        eprintln!("Skipped {} undecodable nodes", snapshot.skipped_nodes());
+    }
+    for list in snapshot.lists() {
+        println!(
+            "{}  # {}",
+            list.id.escape_debug(),
+            list.title.escape_debug()
+        );
+    }
+}
+
+fn prompt(label: &str) -> Result<String, String> {
+    rpassword::prompt_password(label)
+        .map(|s| s.trim().to_owned())
+        .map_err(|_| "Hidden input unavailable".into())
+}
+
+async fn run() -> Result<(), String> {
+    let mut args = env::args_os().skip(1);
+    let command = args.next();
+    let command = command.as_deref().and_then(|s| s.to_str());
+    if args.next().is_some() || !matches!(command, Some("lists" | "token")) {
+        return Err("Usage: gkeep token | lists".into());
+    }
+    let interactive = command == Some("token");
+    let (email, master, device) = if interactive {
+        if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
+            return Err("Terminal required".into());
+        }
+        let email = prompt("Email: ")?;
+        let mut device = prompt("Device ID (blank to generate): ")?;
+        if device.is_empty() {
+            device = format!("{:016x}", rand::random::<u64>());
+        }
+        let master = prompt("Existing master token: ")?;
+        (email, master, device)
+    } else {
+        let setting = |name| env::var(name).map_err(|_| format!("Missing {name}"));
+        (
+            setting("KEEP_EMAIL")?,
+            setting("KEEP_MASTER_TOKEN")?,
+            setting("KEEP_DEVICE_ID")?,
+        )
+    };
+    let mut client = Client::new(&email, &master, &device).map_err(|e| e.to_string())?;
+    let snapshot = client.fetch().await.map_err(|e| e.to_string())?;
+    if interactive {
+        println!("KEEP_EMAIL={email}\nKEEP_MASTER_TOKEN={master}\nKEEP_DEVICE_ID={device}");
+        println!("KEEP_LIST_ID (comma-separated list_id or list_id=store_uuid):");
+    }
+    show_lists(&snapshot);
+    Ok(())
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("{message}");
+            ExitCode::FAILURE
+        }
+    }
+}
