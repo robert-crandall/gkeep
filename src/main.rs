@@ -1,10 +1,10 @@
 use std::{
     env,
-    io::{self, IsTerminal},
+    io::{self, IsTerminal, Write},
     process::ExitCode,
 };
 
-use gkeep::{Client, Snapshot};
+use gkeep::{Client, Snapshot, exchange_token};
 
 fn show_lists(snapshot: &Snapshot) {
     if snapshot.skipped_nodes() > 0 {
@@ -20,9 +20,12 @@ fn show_lists(snapshot: &Snapshot) {
 }
 
 fn prompt(label: &str) -> Result<String, String> {
-    rpassword::prompt_password(label)
-        .map(|s| s.trim().to_owned())
-        .map_err(|_| "Hidden input unavailable".into())
+    let failed = |_| "Input unavailable".to_owned();
+    print!("{label}");
+    io::stdout().flush().map_err(failed)?;
+    let mut line = String::new();
+    io::stdin().read_line(&mut line).map_err(failed)?;
+    Ok(line.trim().to_owned())
 }
 
 async fn run() -> Result<(), String> {
@@ -42,8 +45,12 @@ async fn run() -> Result<(), String> {
         if device.is_empty() {
             device = format!("{:016x}", rand::random::<u64>());
         }
-        let master = prompt("Existing master token: ")?;
-        (email, master, device)
+        let cookie = rpassword::prompt_password("oauth2_4/... cookie: ")
+            .map_err(|_| "Hidden input unavailable")?;
+        let master = exchange_token(&email, cookie.trim(), &device)
+            .await
+            .map_err(|e| e.to_string())?;
+        (email, master.as_str().to_owned(), device)
     } else {
         let setting = |name| env::var(name).map_err(|_| format!("Missing {name}"));
         (

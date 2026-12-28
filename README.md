@@ -58,17 +58,26 @@ The first endpoint receives form posts and the second receives JSON posts.
 ## CLI
 
 ```sh
-cargo install --path . --features cli
+cargo install --git https://github.com/robert-crandall/gkeep --tag v0.1.0 --features cli
 gkeep token
 gkeep lists
 ```
 
-`gkeep token` **verifies an existing master token**, not a password or browser
-cookie. It does not issue a new token. In a private terminal, enter your email,
-device ID (blank to generate one), and master token at the hidden prompts. Only
-after a successful read does it print `KEEP_EMAIL`, `KEEP_MASTER_TOKEN`,
-`KEEP_DEVICE_ID`, and the active list IDs and titles. It won't run with redirected
-input or output.
+`gkeep token` gets a new master token. You need one the first time, and again
+after you change your Google password. Run it in a private terminal:
+
+1. Enter your email and a device ID. Reuse your current device ID when renewing,
+   or leave it blank to generate one.
+2. In a private browser window, sign in at
+   [Google's embedded setup page](https://accounts.google.com/EmbeddedSetup) and
+   click **I agree**. The page then loads forever, which is expected.
+3. In the browser's developer tools, copy the `oauth_token` cookie for
+   `accounts.google.com`. It starts with `oauth2_4/` and expires within minutes.
+4. Paste it at the hidden prompt.
+
+After checking that the new token can read Keep, it prints `KEEP_EMAIL`,
+`KEEP_MASTER_TOKEN`, `KEEP_DEVICE_ID`, and your list IDs and titles. It won't run
+with redirected input or output. In code, use `gkeep::exchange_token`.
 
 `gkeep lists` reads the three credentials from the environment and prints active
 list IDs and titles without printing credentials or writing changes.
