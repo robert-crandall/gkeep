@@ -25,6 +25,7 @@ pub struct List {
 }
 
 pub struct Snapshot {
+    pub(crate) email: String,
     pub(crate) version: String,
     lists: BTreeMap<String, List>,
     wire_items: BTreeMap<String, Value>,
@@ -224,7 +225,7 @@ impl Pending {
         }
     }
 
-    pub fn finish(mut self, version: String) -> Snapshot {
+    pub fn finish(mut self, email: String, version: String) -> Snapshot {
         self.items.retain(|id, node| {
             let list_id = node["parentId"].as_str().unwrap_or_default();
             let Some(list) = self.lists.get_mut(list_id) else {
@@ -251,6 +252,7 @@ impl Pending {
             true
         });
         Snapshot {
+            email,
             version,
             lists: self.lists,
             wire_items: self.items,

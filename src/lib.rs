@@ -289,7 +289,7 @@ impl Client {
             let page = self.changes(version.as_deref(), vec![]).await?;
             pending.apply(page.nodes);
             if page.truncated != Some(true) {
-                return Ok(pending.finish(page.to_version));
+                return Ok(pending.finish(self.email.clone(), page.to_version));
             }
             if !versions.insert(page.to_version.clone()) {
                 return Err(Error::Protocol);
@@ -298,7 +298,7 @@ impl Client {
         }
     }
 
-    /// Submit one batch from an active list. Success is not confirmation of deletion.
+    /// Submit one batch from an active list in a snapshot of this account. Success is not confirmation of deletion.
     /// Fetch again to verify what Keep applied.
     pub async fn delete_items(
         &mut self,
@@ -306,6 +306,10 @@ impl Client {
         list_id: &str,
         ids: &[&str],
     ) -> Result<(), Error> {
+        // Uploading another account's items would disclose them.
+        if snapshot.email != self.email {
+            return Err(Error::Protocol);
+        }
         let nodes = snapshot.deletions(list_id, ids)?;
         if !nodes.is_empty() {
             self.changes(Some(&snapshot.version), nodes).await?;
