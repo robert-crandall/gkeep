@@ -29,8 +29,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         &env::var("KEEP_DEVICE_ID")?,
     )?;
     let snapshot = client.fetch().await?;
-    if snapshot.skipped_nodes() != 0 {
-        eprintln!("Skipped {} undecodable nodes", snapshot.skipped_nodes());
+    if !snapshot.skipped_nodes().is_empty() {
+        eprintln!("Skipped {} undecodable nodes", snapshot.skipped_nodes().len());
     }
     for list in snapshot.lists() {
         let remaining = list.items.iter().filter(|item| !item.checked).count();
@@ -42,8 +42,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Each `fetch()` reads the entire account. It follows pagination, applies removals
 and updates, and returns only active lists and items. A failed page fails the
-read. Individual undecodable nodes are skipped and counted. Treat a nonzero
-count as a reason to check the source before acting on missing data.
+read. Unreadable nodes are left out of the lists, and `snapshot.skipped_nodes()`
+returns their IDs. They may still exist in Keep, so don't treat them as removed.
 
 `snapshot.list(id)` looks up a list by its node ID. To delete items, call
 `client.delete_items(&snapshot, list_id, &[item_id]).await?`. The client rejects

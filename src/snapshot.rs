@@ -26,14 +26,14 @@ pub struct Snapshot {
     pub(crate) version: String,
     lists: BTreeMap<String, List>,
     wire_items: BTreeMap<String, Value>,
-    skipped: usize,
+    skipped: Vec<Option<String>>,
 }
 
 impl fmt::Debug for Snapshot {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Snapshot")
             .field("lists", &self.lists.len())
-            .field("skipped", &self.skipped)
+            .field("skipped", &self.skipped.len())
             .finish_non_exhaustive()
     }
 }
@@ -47,9 +47,10 @@ impl Snapshot {
         self.lists.get(id)
     }
 
-    /// Nodes that could not be decoded across all pages of this read.
-    pub fn skipped_nodes(&self) -> usize {
-        self.skipped
+    /// One entry per unreadable node in this read: its ID, or `None` if that was unreadable too.
+    /// These nodes may still exist in Keep, so don't treat them as removed.
+    pub fn skipped_nodes(&self) -> &[Option<String>] {
+        &self.skipped
     }
 
     pub(crate) fn deletions(&self, list_id: &str, ids: &[&str]) -> Result<Vec<Value>, Error> {
@@ -128,7 +129,7 @@ impl Page {
 pub(crate) struct Pending {
     lists: BTreeMap<String, List>,
     items: BTreeMap<String, Value>,
-    skipped: usize,
+    skipped: Vec<Option<String>>,
 }
 
 /// Whether the node is neither deleted nor trashed, or `None` if a timestamp is unreadable.
@@ -155,13 +156,13 @@ impl Pending {
         for raw in nodes {
             // Read the ID independently so even an undecodable update supersedes older data.
             let Ok(Identity { id }) = serde_json::from_str(raw.get()) else {
-                self.skipped += 1;
+                self.skipped.push(None);
                 continue;
             };
             self.lists.remove(&id);
             let previous = self.items.remove(&id);
             let Ok(mut node) = serde_json::from_str::<Value>(raw.get()) else {
-                self.skipped += 1;
+                self.skipped.push(Some(id));
                 continue;
             };
             if node.get("parentId").is_none() {
@@ -179,14 +180,14 @@ impl Pending {
                     .get("checked")
                     .is_some_and(|checked| !checked.is_boolean())
             {
-                self.skipped += 1;
+                self.skipped.push(Some(id));
                 continue;
             }
             match active(&node) {
                 Some(true) => {}
                 Some(false) => continue,
                 None => {
-                    self.skipped += 1;
+                    self.skipped.push(Some(id));
                     continue;
                 }
             }

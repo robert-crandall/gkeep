@@ -7,8 +7,11 @@ use std::{
 use gkeep::{Client, Snapshot, exchange_token};
 
 fn show_lists(snapshot: &Snapshot) {
-    if snapshot.skipped_nodes() > 0 {
-        eprintln!("Skipped {} undecodable nodes", snapshot.skipped_nodes());
+    if !snapshot.skipped_nodes().is_empty() {
+        eprintln!(
+            "Skipped {} undecodable nodes",
+            snapshot.skipped_nodes().len()
+        );
     }
     for list in snapshot.lists() {
         println!(
