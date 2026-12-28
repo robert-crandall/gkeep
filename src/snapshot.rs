@@ -13,6 +13,8 @@ pub struct Item {
     pub id: String,
     pub text: String,
     pub checked: bool,
+    /// The item this one is indented under.
+    pub parent_id: Option<String>,
 }
 
 pub struct List {
@@ -231,6 +233,10 @@ impl Pending {
                 id: id.clone(),
                 text: node["text"].as_str().unwrap_or_default().to_owned(),
                 checked: node["checked"].as_bool().unwrap_or(false),
+                parent_id: node["superListItemId"]
+                    .as_str()
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_owned),
             });
             true
         });

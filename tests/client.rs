@@ -221,6 +221,11 @@ async fn deletes_only_the_requested_items_using_the_final_wire_data_and_version(
     page(&server, json!({"toVersion":"ack","truncated":true})).await;
     let mut client = client(&server);
     let snapshot = client.fetch().await.unwrap();
+    let parents = snapshot.list("list").unwrap().items.iter();
+    let parents: Vec<_> = parents
+        .map(|i| (i.id.as_str(), i.parent_id.as_deref()))
+        .collect();
+    assert_eq!(parents, [("child", Some("item")), ("item", None)]);
     for invalid in ["foreign", "missing", "list"] {
         assert_eq!(
             client

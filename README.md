@@ -48,7 +48,8 @@ returns their IDs. They may still exist in Keep, so don't treat them as removed.
 `snapshot.list(id)` looks up a list by its node ID. To delete items, call
 `client.delete_items(&snapshot, list_id, &[item_id]).await?`. The client rejects
 the whole batch if any item isn't in that active list. Success means **submitted**,
-not confirmed. Fetch again to verify the result. The client refreshes its access
+not confirmed. Fetch again to verify the result. It isn't known whether Keep also
+deletes items indented under a deleted one, so check `item.parent_id` first. The client refreshes its access
 token once on 401 and returns `Error::Api(429)` without waiting or retrying.
 
 For integration tests, use fake credentials and pass two complete loopback URLs:
