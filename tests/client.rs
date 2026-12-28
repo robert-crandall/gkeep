@@ -133,6 +133,9 @@ async fn attaches_items_after_pagination_and_discards_superseded_nodes() {
             {"id":"trash","parentId":"root","type":"LIST","timestamps":{"trashed":"2025-01-01T00:00:00Z"}},
             {"id":"deleted","parentId":"root","type":"LIST","timestamps":{"deleted":"2025-01-01T00:00:00Z"}},
             {"id":"sparse","parentId":"active","type":"LIST_ITEM"},
+            {"id":"bad-parent","parentId":"active","type":"LIST_ITEM","superListItemId":42},
+            {"id":"bad-list","parentId":"root","type":"LIST","title":42},
+            {"id":"in-bad-list","parentId":"bad-list","type":"LIST_ITEM","text":"fine"},
             {"id":"bad-time","parentId":"active","type":"LIST_ITEM","timestamps":{"deleted":"soon"}},
             {"id":"\udfff","parentId":"active","type":"LIST_ITEM"},
             {"id":"note","parentId":"root","type":"NOTE"}
@@ -140,7 +143,15 @@ async fn attaches_items_after_pagination_and_discards_superseded_nodes() {
     let snapshot = client(&server).fetch().await.unwrap();
     let mut skipped = snapshot.skipped_nodes().to_vec();
     skipped.sort();
-    let named = ["bad-time", "broken", "malformed"].map(|id| Some(id.to_owned()));
+    let named = [
+        "bad-list",
+        "bad-parent",
+        "bad-time",
+        "broken",
+        "in-bad-list",
+        "malformed",
+    ]
+    .map(|id| Some(id.to_owned()));
     assert_eq!(skipped, [&[None], &named[..]].concat());
     for id in ["missing", "old", "trash", "deleted", "note", "before"] {
         assert!(snapshot.list(id).is_none());

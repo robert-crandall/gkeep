@@ -179,6 +179,9 @@ impl Pending {
                 || node.get("title").is_some_and(|title| !title.is_string())
                 || node.get("text").is_some_and(|text| !text.is_string())
                 || node
+                    .get("superListItemId")
+                    .is_some_and(|parent| !parent.is_string() && !parent.is_null())
+                || node
                     .get("checked")
                     .is_some_and(|checked| !checked.is_boolean())
             {
@@ -223,10 +226,17 @@ impl Pending {
 
     pub fn finish(mut self, version: String) -> Snapshot {
         self.items.retain(|id, node| {
-            let Some(list) = node["parentId"]
-                .as_str()
-                .and_then(|id| self.lists.get_mut(id))
-            else {
+            let list_id = node["parentId"].as_str().unwrap_or_default();
+            let Some(list) = self.lists.get_mut(list_id) else {
+                // The items of an unreadable list are just as uncertain as the list itself.
+                if self
+                    .skipped
+                    .iter()
+                    .flatten()
+                    .any(|skipped| skipped == list_id)
+                {
+                    self.skipped.push(Some(id.clone()));
+                }
                 return false;
             };
             list.items.push(Item {
