@@ -294,14 +294,16 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
     let server = keep().await;
     let mut a = json!({"id":"a","type":"LIST_ITEM","parentId":"list","text":"nested",
         "superListItemId":"b","baseVersion":"7","parentServerId":"parent","sortValue":"1",
-        "timestamps":{"created":"2024-01-01T00:00:00Z","updated":"2024-01-02T00:00:00Z"}});
+        "timestamps":{"created":"2024-01-01T00:00:00Z","updated":"2024-01-02T00:00:00Z",
+            "userEdited":"2024-01-02T00:00:00Z"}});
     let mut b = json!({"id":"b","type":"LIST_ITEM","parentId":"list","checked":true});
+    let mut c = json!({"id":"c","type":"LIST_ITEM","parentId":"list","checked":true});
     page(
         &server,
         json!({"toVersion":"latest","truncated":false,"nodes":[
             {"id":"list","type":"LIST","parentId":"root"},
             {"id":"other","type":"LIST","parentId":"root"},
-            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},a,b
+            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},a,b,c
         ]}),
     )
     .await;
@@ -332,7 +334,7 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
         .set_checked(
             &snapshot,
             "list",
-            &[("a", true), ("b", false), ("a", false)],
+            &[("a", true), ("b", false), ("c", true), ("a", false)],
         )
         .await
         .unwrap();
@@ -340,18 +342,18 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
     assert_eq!(sent.len(), 2);
     assert_eq!(sent[1]["targetVersion"], "latest");
     let nodes = &sent[1]["nodes"];
-    for (i, expected) in [&mut a, &mut b].into_iter().enumerate() {
+    for (i, expected) in [&mut a, &mut b, &mut c].into_iter().enumerate() {
         let updated = &nodes[i]["timestamps"]["updated"];
         let time = DateTime::parse_from_rfc3339(updated.as_str().unwrap())
             .unwrap()
             .to_utc();
         assert!((start..=Utc::now()).contains(&time));
-        expected["checked"] = json!(i == 0);
+        expected["checked"] = json!(i != 1);
         expected["timestamps"]["updated"] = updated.clone();
         expected["timestamps"]["userEdited"] = updated.clone();
         expected["parentServerId"] = Value::Null;
     }
-    assert_eq!(nodes, &json!([a, b]));
+    assert_eq!(nodes, &json!([a, b, c]));
     page(
         &server,
         json!({"toVersion":"new","truncated":false,"nodes":[{"id":"a","mergeConflict":true}]}),
