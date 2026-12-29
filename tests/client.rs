@@ -298,12 +298,13 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
             "userEdited":"2024-01-02T00:00:00Z"}});
     let mut b = json!({"id":"b","type":"LIST_ITEM","parentId":"list","checked":true});
     let mut c = json!({"id":"c","type":"LIST_ITEM","parentId":"list","checked":true});
+    let unrequested = json!({"id":"d","type":"LIST_ITEM","parentId":"list","superListItemId":"b"});
     page(
         &server,
         json!({"toVersion":"latest","truncated":false,"nodes":[
             {"id":"list","type":"LIST","parentId":"root"},
             {"id":"other","type":"LIST","parentId":"root"},
-            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},a,b,c
+            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},a,b,c,unrequested
         ]}),
     )
     .await;

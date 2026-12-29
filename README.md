@@ -48,6 +48,8 @@ returns their IDs. They may still exist in Keep, so don't treat them as removed.
 `snapshot.list(id)` looks up a list by its node ID. To check and uncheck items,
 call `client.set_checked(&snapshot, list_id, &[(a, true), (b, false)]).await?`.
 To delete items, call `client.delete_items(&snapshot, list_id, &[item_id]).await?`.
+`set_checked` resends each whole item, including its text, so fetch right before
+calling it. An old snapshot can submit stale text.
 Both methods use the first edit for each ID and reject the whole batch if the
 snapshot belongs to another account or any item isn't in that active list.
 Success means **submitted**,
