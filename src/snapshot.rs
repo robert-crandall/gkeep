@@ -228,7 +228,7 @@ impl Pending {
                 Some("LIST_ITEM") => {
                     // An update can leave these out when they haven't changed.
                     if let Some(previous) = previous {
-                        for key in ["text", "serverId", "baseVersion", "sortValue"] {
+                        for key in ["text", "serverId", "baseVersion", "sortValue", "timestamps"] {
                             if node.get(key).is_none() && previous.get(key).is_some() {
                                 node[key] = previous[key].clone();
                             }

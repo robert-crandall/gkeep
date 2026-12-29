@@ -299,12 +299,19 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
     let mut b = json!({"id":"b","type":"LIST_ITEM","parentId":"list","checked":true});
     let mut c = json!({"id":"c","type":"LIST_ITEM","parentId":"list","checked":true});
     let unrequested = json!({"id":"d","type":"LIST_ITEM","parentId":"list","superListItemId":"b"});
+    let mut update = a.clone();
+    update.as_object_mut().unwrap().remove("timestamps");
+    page(
+        &server,
+        json!({"toVersion":"first","truncated":true,"nodes":[a]}),
+    )
+    .await;
     page(
         &server,
         json!({"toVersion":"latest","truncated":false,"nodes":[
             {"id":"list","type":"LIST","parentId":"root"},
             {"id":"other","type":"LIST","parentId":"root"},
-            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},a,b,c,unrequested
+            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},update,b,c,unrequested
         ]}),
     )
     .await;
@@ -328,7 +335,7 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
         Err(Error::Protocol)
     );
     client.set_checked(&snapshot, "list", &[]).await.unwrap();
-    assert_eq!(requests(&server).await.len(), 1);
+    assert_eq!(requests(&server).await.len(), 2);
     page(&server, json!({"toVersion":"ack","truncated":false})).await;
     let start = Utc::now().trunc_subsecs(6);
     client
@@ -340,9 +347,9 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
         .await
         .unwrap();
     let sent = requests(&server).await;
-    assert_eq!(sent.len(), 2);
-    assert_eq!(sent[1]["targetVersion"], "latest");
-    let nodes = &sent[1]["nodes"];
+    assert_eq!(sent.len(), 3);
+    assert_eq!(sent[2]["targetVersion"], "latest");
+    let nodes = &sent[2]["nodes"];
     for (i, expected) in [&mut a, &mut b, &mut c].into_iter().enumerate() {
         let updated = &nodes[i]["timestamps"]["updated"];
         let time = DateTime::parse_from_rfc3339(updated.as_str().unwrap())
