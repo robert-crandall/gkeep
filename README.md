@@ -1,7 +1,7 @@
 # gkeep
 
-An **unofficial** Rust client for reading Google Keep lists and submitting list
-item deletions. It uses an undocumented sync protocol, not the supported Google
+An **unofficial** Rust client for reading Google Keep lists and checking,
+unchecking or deleting items. It uses an undocumented sync protocol, not the supported Google
 Keep API. Google can change it without notice.
 
 **A master token grants broad access to your Google account, not just Keep.**
@@ -14,7 +14,7 @@ Use Rust 1.95 or newer. The CLI is optional.
 
 ```toml
 [dependencies]
-gkeep = { git = "https://github.com/robert-crandall/gkeep", tag = "v0.1.0" }
+gkeep = { git = "https://github.com/robert-crandall/gkeep", tag = "v0.2.0" }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -45,9 +45,14 @@ and updates, and returns only active lists and items. A failed page fails the
 read. Unreadable nodes are left out of the lists, and `snapshot.skipped_nodes()`
 returns their IDs. They may still exist in Keep, so don't treat them as removed.
 
-`snapshot.list(id)` looks up a list by its node ID. To delete items, call
-`client.delete_items(&snapshot, list_id, &[item_id]).await?`. The client rejects
-the whole batch if any item isn't in that active list. Success means **submitted**,
+`snapshot.list(id)` looks up a list by its node ID. To check and uncheck items,
+call `client.set_checked(&snapshot, list_id, &[(a, true), (b, false)]).await?`.
+To delete items, call `client.delete_items(&snapshot, list_id, &[item_id]).await?`.
+`set_checked` resends each whole item, including its text, so fetch right before
+calling it. An old snapshot can submit stale text.
+Both methods use the first edit for each ID and reject the whole batch if the
+snapshot belongs to another account or any item isn't in that active list.
+Success means **submitted**,
 not confirmed. Fetch again to verify the result. It isn't known whether Keep also
 deletes items indented under a deleted one, so check `item.parent_id` first. The client refreshes its access
 token once on 401 and returns `Error::Api(429)` without waiting or retrying.
@@ -59,7 +64,7 @@ The first endpoint receives form posts and the second receives JSON posts.
 ## CLI
 
 ```sh
-cargo install --git https://github.com/robert-crandall/gkeep --tag v0.1.0 --features cli
+cargo install --git https://github.com/robert-crandall/gkeep --tag v0.2.0 --features cli
 gkeep token
 gkeep lists
 ```
