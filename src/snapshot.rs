@@ -32,6 +32,11 @@ pub struct Snapshot {
     skipped: Vec<Option<String>>,
 }
 
+pub(crate) enum Edit {
+    Delete,
+    Check(bool),
+}
+
 impl fmt::Debug for Snapshot {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Snapshot")
@@ -56,12 +61,16 @@ impl Snapshot {
         &self.skipped
     }
 
-    pub(crate) fn deletions(&self, list_id: &str, ids: &[&str]) -> Result<Vec<Value>, Error> {
+    pub(crate) fn edits<'a>(
+        &self,
+        list_id: &str,
+        items: impl Iterator<Item = (&'a str, Edit)>,
+    ) -> Result<Vec<Value>, Error> {
         self.list(list_id).ok_or(Error::Protocol)?;
-        let deleted = Value::String(timestamp());
+        let now = Value::String(timestamp());
         let mut seen = HashSet::new();
         let mut nodes = Vec::new();
-        for &id in ids {
+        for (id, edit) in items {
             if !seen.insert(id) {
                 continue;
             }
@@ -71,7 +80,14 @@ impl Snapshot {
                 .filter(|node| node["parentId"] == list_id)
                 .ok_or(Error::Protocol)?
                 .clone();
-            node["timestamps"]["deleted"] = deleted.clone();
+            match edit {
+                Edit::Delete => node["timestamps"]["deleted"] = now.clone(),
+                Edit::Check(checked) => {
+                    node["checked"] = Value::Bool(checked);
+                    node["timestamps"]["updated"] = now.clone();
+                    node["timestamps"]["userEdited"] = now.clone();
+                }
+            }
             node["parentServerId"] = Value::Null;
             nodes.push(node);
         }

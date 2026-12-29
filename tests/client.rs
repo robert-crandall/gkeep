@@ -290,6 +290,80 @@ async fn deletes_only_the_requested_items_using_the_final_wire_data_and_version(
 }
 
 #[tokio::test]
+async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
+    let server = keep().await;
+    let mut a = json!({"id":"a","type":"LIST_ITEM","parentId":"list","text":"nested",
+        "superListItemId":"b","baseVersion":"7","parentServerId":"parent","sortValue":"1",
+        "timestamps":{"created":"2024-01-01T00:00:00Z","updated":"2024-01-02T00:00:00Z"}});
+    let mut b = json!({"id":"b","type":"LIST_ITEM","parentId":"list","checked":true});
+    page(
+        &server,
+        json!({"toVersion":"latest","truncated":false,"nodes":[
+            {"id":"list","type":"LIST","parentId":"root"},
+            {"id":"other","type":"LIST","parentId":"root"},
+            {"id":"foreign","type":"LIST_ITEM","parentId":"other"},a,b
+        ]}),
+    )
+    .await;
+    let mut client = client(&server);
+    let snapshot = client.fetch().await.unwrap();
+    let mut other = Client::new("someone-else", "fake", "device")
+        .unwrap()
+        .with_endpoints(
+            &format!("{}/auth", server.uri()),
+            &format!("{}/changes", server.uri()),
+        )
+        .unwrap();
+    assert_eq!(
+        other.set_checked(&snapshot, "list", &[("a", true)]).await,
+        Err(Error::Protocol)
+    );
+    assert_eq!(
+        client
+            .set_checked(&snapshot, "list", &[("a", true), ("foreign", false)])
+            .await,
+        Err(Error::Protocol)
+    );
+    client.set_checked(&snapshot, "list", &[]).await.unwrap();
+    assert_eq!(requests(&server).await.len(), 1);
+    page(&server, json!({"toVersion":"ack","truncated":false})).await;
+    let start = Utc::now().trunc_subsecs(6);
+    client
+        .set_checked(
+            &snapshot,
+            "list",
+            &[("a", true), ("b", false), ("a", false)],
+        )
+        .await
+        .unwrap();
+    let sent = requests(&server).await;
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[1]["targetVersion"], "latest");
+    let nodes = &sent[1]["nodes"];
+    for (i, expected) in [&mut a, &mut b].into_iter().enumerate() {
+        let updated = &nodes[i]["timestamps"]["updated"];
+        let time = DateTime::parse_from_rfc3339(updated.as_str().unwrap())
+            .unwrap()
+            .to_utc();
+        assert!((start..=Utc::now()).contains(&time));
+        expected["checked"] = json!(i == 0);
+        expected["timestamps"]["updated"] = updated.clone();
+        expected["timestamps"]["userEdited"] = updated.clone();
+        expected["parentServerId"] = Value::Null;
+    }
+    assert_eq!(nodes, &json!([a, b]));
+    page(
+        &server,
+        json!({"toVersion":"new","truncated":false,"nodes":[{"id":"a","mergeConflict":true}]}),
+    )
+    .await;
+    assert_eq!(
+        client.set_checked(&snapshot, "list", &[("a", true)]).await,
+        Err(Error::Protocol)
+    );
+}
+
+#[tokio::test]
 async fn never_follows_redirects_or_discloses_login_and_response_data() {
     let server = keep().await;
     let mut client = client(&server);

@@ -7,8 +7,8 @@ use std::{fmt, time::Duration};
 use chrono::{SecondsFormat, Utc};
 use reqwest::{Url, header::HeaderValue, redirect, retry};
 use serde_json::{Value, json};
+use snapshot::{Edit, Page, Pending};
 pub use snapshot::{Item, List, Snapshot};
-use snapshot::{Page, Pending};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
@@ -306,11 +306,35 @@ impl Client {
         list_id: &str,
         ids: &[&str],
     ) -> Result<(), Error> {
+        self.submit(snapshot, list_id, ids.iter().map(|&id| (id, Edit::Delete)))
+            .await
+    }
+
+    /// Submit checks and unchecks for a single list. The first edit for each ID wins.
+    /// Fetch again to confirm what Keep applied.
+    pub async fn set_checked(
+        &mut self,
+        snapshot: &Snapshot,
+        list_id: &str,
+        items: &[(&str, bool)],
+    ) -> Result<(), Error> {
+        let edits = items
+            .iter()
+            .map(|&(id, checked)| (id, Edit::Check(checked)));
+        self.submit(snapshot, list_id, edits).await
+    }
+
+    async fn submit<'a>(
+        &mut self,
+        snapshot: &Snapshot,
+        list_id: &str,
+        edits: impl Iterator<Item = (&'a str, Edit)>,
+    ) -> Result<(), Error> {
         // Uploading another account's items would disclose them.
         if snapshot.email != self.email {
             return Err(Error::Protocol);
         }
-        let nodes = snapshot.deletions(list_id, ids)?;
+        let nodes = snapshot.edits(list_id, edits)?;
         if !nodes.is_empty() {
             self.changes(Some(&snapshot.version), nodes).await?;
         }
