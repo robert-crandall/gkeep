@@ -14,7 +14,7 @@ Use Rust 1.95 or newer. The CLI is optional.
 
 ```toml
 [dependencies]
-gkeep = { git = "https://github.com/robert-crandall/gkeep", tag = "v0.2.0" }
+gkeep = { git = "https://github.com/robert-crandall/gkeep", tag = "v0.2.1" }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -48,8 +48,12 @@ returns their IDs. They may still exist in Keep, so don't treat them as removed.
 `snapshot.list(id)` looks up a list by its node ID. To check and uncheck items,
 call `client.set_checked(&snapshot, list_id, &[(a, true), (b, false)]).await?`.
 To delete items, call `client.delete_items(&snapshot, list_id, &[item_id]).await?`.
-`set_checked` resends each whole item, including its text, so fetch right before
-calling it. An old snapshot can submit stale text.
+`set_checked` leaves out the text, so it doesn't undo a rename made since the
+snapshot. Other fields can still be stale, so fetch right before calling it.
+Keep accepts but ignores a check on an item while one indented under it stays
+unchecked. Check both in one call. Unchecking an indented item also unchecks its
+parent.
+
 Both methods use the first edit for each ID and reject the whole batch if the
 snapshot belongs to another account or any item isn't in that active list.
 Success means **submitted**,
@@ -64,7 +68,7 @@ The first endpoint receives form posts and the second receives JSON posts.
 ## CLI
 
 ```sh
-cargo install --git https://github.com/robert-crandall/gkeep --tag v0.2.0 --features cli
+cargo install --git https://github.com/robert-crandall/gkeep --tag v0.2.1 --features cli
 gkeep token
 gkeep lists
 ```

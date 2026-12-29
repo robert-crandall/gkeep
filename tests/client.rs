@@ -360,6 +360,7 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
         expected["timestamps"]["updated"] = updated.clone();
         expected["timestamps"]["userEdited"] = updated.clone();
         expected["parentServerId"] = Value::Null;
+        expected.as_object_mut().unwrap().remove("text");
     }
     assert_eq!(nodes, &json!([a, b, c]));
     page(

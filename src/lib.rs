@@ -311,8 +311,10 @@ impl Client {
     }
 
     /// Submit checks and unchecks for a single list. The first edit for each ID wins.
-    /// This resends each whole item, including its text, so fetch right before calling:
-    /// an old snapshot can submit stale text. Fetch again to confirm what Keep applied.
+    /// Leaves out the text, so a rename made since the snapshot survives. Other fields can
+    /// still be stale, so fetch right before calling. Fetch again to confirm what Keep applied:
+    /// it ignores a check on an item while one indented under it stays unchecked, and
+    /// unchecking an indented item also unchecks its parent.
     pub async fn set_checked(
         &mut self,
         snapshot: &Snapshot,
