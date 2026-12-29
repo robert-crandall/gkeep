@@ -84,6 +84,10 @@ impl Snapshot {
                 Edit::Delete => node["timestamps"]["deleted"] = now.clone(),
                 Edit::Check(checked) => {
                     node["checked"] = Value::Bool(checked);
+                    // Keep accepts old text, which would undo a rename made since the read.
+                    if let Some(node) = node.as_object_mut() {
+                        node.remove("text");
+                    }
                     node["timestamps"]["updated"] = now.clone();
                     node["timestamps"]["userEdited"] = now.clone();
                 }
