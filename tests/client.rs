@@ -296,7 +296,8 @@ async fn checks_and_unchecks_only_items_from_the_snapshots_list_and_account() {
         "superListItemId":"b","baseVersion":"7","parentServerId":"parent","sortValue":"1",
         "timestamps":{"created":"2024-01-01T00:00:00Z","updated":"2024-01-02T00:00:00Z",
             "userEdited":"2024-01-02T00:00:00Z"}});
-    let mut b = json!({"id":"b","type":"LIST_ITEM","parentId":"list","checked":true});
+    let mut b =
+        json!({"id":"b","type":"LIST_ITEM","parentId":"list","text":"parent","checked":true});
     let mut c = json!({"id":"c","type":"LIST_ITEM","parentId":"list","checked":true});
     let unrequested = json!({"id":"d","type":"LIST_ITEM","parentId":"list","superListItemId":"b"});
     let mut update = a.clone();
