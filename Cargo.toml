@@ -16,7 +16,7 @@ required-features = ["cli"]
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["now"] }
-rand = "0.9"
+rand = "0.10"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rpassword = { version = "7", optional = true }
 serde = { version = "1", features = ["derive"] }
