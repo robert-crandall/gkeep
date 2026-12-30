@@ -178,7 +178,7 @@ fn last_editor(node: &Value, reader: &str) -> Option<String> {
         return None;
     }
     // Keep also credits the reading account for automated writes.
-    if editor.eq_ignore_ascii_case(reader) {
+    if editor.eq_ignore_ascii_case(reader.trim()) {
         let times = &node["timestamps"];
         let updated = times["updated"].as_str()?;
         if updated.trim().is_empty() || updated != times["userEdited"].as_str()? {

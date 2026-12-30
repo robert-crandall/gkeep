@@ -112,13 +112,18 @@ async fn reports_list_editors_without_exposing_them_in_debug() {
     page(
         &server,
         json!({"toVersion":"1","truncated":false,"nodes":[
-            {"id":"other","type":"LIST","parentId":"root","lastModifierEmail":"sam@example.org"},
+            {"id":"other","type":"LIST","parentId":"root","lastModifierEmail":"sam@example.org",
+             "timestamps":{"updated":"t2","userEdited":"t1"}},
             {"id":"self","type":"LIST","parentId":"root","lastModifierEmail":"PRIVATE-EMAIL",
              "timestamps":{"updated":"t","userEdited":"t"}},
             {"id":"api","type":"LIST","parentId":"root","lastModifierEmail":"PRIVATE-EMAIL",
              "timestamps":{"updated":"t2","userEdited":"t1"}},
             {"id":"partial","type":"LIST","parentId":"root","lastModifierEmail":"private-email",
              "timestamps":{"userEdited":"t"}},
+            {"id":"updated-only","type":"LIST","parentId":"root","lastModifierEmail":"private-email",
+             "timestamps":{"updated":"t"}},
+            {"id":"blank-times","type":"LIST","parentId":"root","lastModifierEmail":"private-email",
+             "timestamps":{"updated":" ","userEdited":" "}},
             {"id":"unknown","type":"LIST","parentId":"root","lastModifierEmail":"private-email"},
             {"id":"odd","type":"LIST","parentId":"root","lastModifierEmail":42},
             {"id":"missing","type":"LIST","parentId":"root"},
@@ -126,11 +131,27 @@ async fn reports_list_editors_without_exposing_them_in_debug() {
         ]}),
     )
     .await;
-    let snapshot = client(&server).fetch().await.unwrap();
+    let mut client = Client::new(" private-email ", "private-master", "private-device")
+        .unwrap()
+        .with_endpoints(
+            &format!("{}/auth", server.uri()),
+            &format!("{}/changes", server.uri()),
+        )
+        .unwrap();
+    let snapshot = client.fetch().await.unwrap();
     let editor = |id| snapshot.list(id).unwrap().last_editor.as_deref();
     assert_eq!(editor("other"), Some("sam@example.org"));
     assert_eq!(editor("self"), Some("PRIVATE-EMAIL"));
-    for id in ["api", "partial", "unknown", "odd", "missing", "blank"] {
+    for id in [
+        "api",
+        "partial",
+        "updated-only",
+        "blank-times",
+        "unknown",
+        "odd",
+        "missing",
+        "blank",
+    ] {
         assert_eq!(editor(id), None);
     }
     let debug = format!("{snapshot:?}").to_lowercase();

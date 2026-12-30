@@ -48,7 +48,9 @@ returns their IDs. They may still exist in Keep, so don't treat them as removed.
 `list.last_editor` is the last editor's email, not an item author. Don't log it.
 It is `None` if missing or blank. Keep also attributes automated writes to the
 reading account, so the client only reports that account when the list's
-`updated` and `userEdited` timestamps are both present and identical.
+`updated` and `userEdited` timestamps are both present and identical. Pass
+`Client::new` the exact address Keep reports. With an alias, automated writes
+look like another person's edits.
 
 `snapshot.list(id)` looks up a list by its node ID. To check and uncheck items,
 call `client.set_checked(&snapshot, list_id, &[(a, true), (b, false)]).await?`.
