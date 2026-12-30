@@ -287,7 +287,7 @@ impl Client {
         let mut versions = std::collections::HashSet::new();
         loop {
             let page = self.changes(version.as_deref(), vec![]).await?;
-            pending.apply(page.nodes);
+            pending.apply(page.nodes, &self.email);
             if page.truncated != Some(true) {
                 return Ok(pending.finish(self.email.clone(), page.to_version));
             }
