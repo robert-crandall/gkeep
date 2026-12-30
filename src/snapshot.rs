@@ -20,6 +20,8 @@ pub struct Item {
 pub struct List {
     pub id: String,
     pub title: String,
+    /// Email of the last apparent human editor of the list, not of any specific item.
+    pub last_editor: Option<String>,
     /// In no particular order.
     pub items: Vec<Item>,
 }
@@ -170,8 +172,24 @@ fn active(node: &Value) -> Option<bool> {
     Some(true)
 }
 
+fn last_editor(node: &Value, reader: &str) -> Option<String> {
+    let editor = node["lastModifierEmail"].as_str()?.trim();
+    if editor.is_empty() {
+        return None;
+    }
+    // Keep also credits the reading account for automated writes.
+    if editor.eq_ignore_ascii_case(reader) {
+        let times = &node["timestamps"];
+        let updated = times["updated"].as_str()?;
+        if updated.trim().is_empty() || updated != times["userEdited"].as_str()? {
+            return None;
+        }
+    }
+    Some(editor.to_owned())
+}
+
 impl Pending {
-    pub fn apply(&mut self, nodes: Vec<Box<RawValue>>) {
+    pub fn apply(&mut self, nodes: Vec<Box<RawValue>>, reader: &str) {
         #[derive(Deserialize)]
         struct Identity {
             id: String,
@@ -225,6 +243,7 @@ impl Pending {
                         List {
                             id,
                             title,
+                            last_editor: last_editor(&node, reader),
                             items: Vec::new(),
                         },
                     );

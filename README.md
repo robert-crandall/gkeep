@@ -14,7 +14,7 @@ Use Rust 1.95 or newer. The CLI is optional.
 
 ```toml
 [dependencies]
-gkeep = { git = "https://github.com/robert-crandall/gkeep", tag = "v0.2.1" }
+gkeep = { git = "https://github.com/robert-crandall/gkeep", tag = "v0.3.0" }
 tokio = { version = "1", features = ["macros", "rt"] }
 ```
 
@@ -45,6 +45,11 @@ and updates, and returns only active lists and items. A failed page fails the
 read. Unreadable nodes are left out of the lists, and `snapshot.skipped_nodes()`
 returns their IDs. They may still exist in Keep, so don't treat them as removed.
 
+`list.last_editor` is the last editor's email, not an item author. Don't log it.
+It is `None` if missing or blank. Keep also attributes automated writes to the
+reading account, so the client only reports that account when the list's
+`updated` and `userEdited` timestamps are both present and identical.
+
 `snapshot.list(id)` looks up a list by its node ID. To check and uncheck items,
 call `client.set_checked(&snapshot, list_id, &[(a, true), (b, false)]).await?`.
 To delete items, call `client.delete_items(&snapshot, list_id, &[item_id]).await?`.
@@ -68,7 +73,7 @@ The first endpoint receives form posts and the second receives JSON posts.
 ## CLI
 
 ```sh
-cargo install --git https://github.com/robert-crandall/gkeep --tag v0.2.1 --features cli
+cargo install --git https://github.com/robert-crandall/gkeep --tag v0.3.0 --features cli
 gkeep token
 gkeep lists
 ```
